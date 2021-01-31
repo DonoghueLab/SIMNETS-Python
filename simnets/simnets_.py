@@ -13,7 +13,7 @@ from sklearn.metrics import pairwise_distances
 from .distances import vpTrialSimilarityMatrix, simnets_mat
 
 
-class simnets(BaseEstimator):
+class SIMNETS(BaseEstimator):
     """SIMNETS
 
     Parameters
@@ -31,41 +31,54 @@ class simnets(BaseEstimator):
         # self.st_dist_dict = dict('victor-purpura' = vpSpikeTimeDist)
         # self.unit_dist_dict = dict('correlation' = np.corrcoef)
         # self.projection_dict = dict('tsne' = TSNE, 'umap' = umap)
-
         self.st_dist = st_dist
         self.unit_dist = unit_dist
         self.projection = projection
 
+        self.num_units = None
+        self.num_trials = None
         self.trial_sim = None
         self.unit_sim = None
+
+        self._validate_params()
 
     def fit(self, st_data, q=0.5):
         """Calculate neuron-neuron distance
         Parameters
         ----------
-        st_data: list (n_trials) of list (n_units)
-            Spike train data. The outer list contains each trial, and the inner
-            list contains spike time stamps for each neuron.
+        st_data: list (n_units) of list (n_trials)
+            Spike train data. The outer list corresponds to each neuron.
+            The inner list contains the neuron's spike trains for each trial.
 
         """
         self._validate_spike_trains(st_data)
         self._validate_params()
 
-        if self.st_dist == 'victor-purpura':
-            self.trial_sim = vpTrialSimilarityMatrix(st_data, q=q)
+        self.trial_sim = list()
+        for unit_idx in range(self.num_units):
+            if self.st_dist == 'victor-purpura':
+                self.trial_sim.append(vpTrialSimilarityMatrix(
+                                        st_data[unit_idx], q=q))
 
         if self.st_dist == 'correlation':
             self.unit_sim = simnets_mat(self.trial_sim)
 
     def _validate_spike_trains(self, st_data):
-        num_trials = len(st_data)
-        num_units = [len(st_data[idx] for idx in range(num_trials))]
+        num_units = len(st_data)
+        trial_counts = [len(st_data[idx]) for idx in range(num_units)]
 
-        #Ensure same number of neurons across trials
-        if not np.all(num_units == num_units[0]):
+        # Ensure same number of trials across neurons
+        if not np.all(np.array(trial_counts) == trial_counts[0]):
             raise ValueError
 
+        self.num_trials = trial_counts[0]
+        self.num_units = num_units
+
     def _validate_params(self):
+        for param in [self.st_dist, self.unit_dist, self.projection]:
+            if not isinstance(param, str):
+                raise ValueError
+
         if self.st_dist not in ['victor-purpura']:
             raise ValueError
 
