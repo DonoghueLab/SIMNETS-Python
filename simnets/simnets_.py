@@ -70,8 +70,9 @@ class SIMNETS(BaseEstimator):
         self.trial_sim = list()
         for unit_idx in range(self.num_units):
             if self.st_dist == 'victor-purpura':
-                self.trial_sim.append(vpTrialSimilarityMatrix(
-                                        st_data[unit_idx], q=q))
+                self.trial_sim.append(
+                    vpTrialSimilarityMatrix(
+                        st_data[unit_idx], q=q).reshape(-1, 1).squeeze())
 
         if self.unit_dist == 'correlation':
             self.unit_sim = simnets_mat(self.trial_sim)
