@@ -18,12 +18,22 @@ class SIMNETS(BaseEstimator):
 
     Parameters
     ----------
-    st_dist : str (optional, default 'victor-purpura)
-        Function used to calculate spike train distances
+    st_dist : str (optional, default 'victor-purpura')
+        Function used to calculate spike train distances.
+    unit_dist : str (optional, default 'correlation')
+        Function used to calculate distance between spike train
+        similarity matrices.
+    projection : str(optional, default 'tsne')
 
     Methods
     -------
     fit()
+
+    plot()
+
+    Attributes
+    ----------
+
     """
 
     def __init__(self, st_dist='victor-purpura', unit_dist='correlation',
@@ -39,6 +49,7 @@ class SIMNETS(BaseEstimator):
         self.num_trials = None
         self.trial_sim = None
         self.unit_sim = None
+        self.points = None
 
         self._validate_params()
 
@@ -46,9 +57,11 @@ class SIMNETS(BaseEstimator):
         """Calculate neuron-neuron distance
         Parameters
         ----------
-        st_data: list (n_units) of list (n_trials)
+        st_data : list (n_units) of list (n_trials)
             Spike train data. The outer list corresponds to each neuron.
             The inner list contains the neuron's spike trains for each trial.
+
+        q : float | int
 
         """
         self._validate_spike_trains(st_data)
@@ -62,6 +75,11 @@ class SIMNETS(BaseEstimator):
 
         if self.st_dist == 'correlation':
             self.unit_sim = simnets_mat(self.trial_sim)
+
+    def plot(self):
+        """Plot low dimension projection of neuron-neuron similarity matrix."""
+        if isinstance(self.unit_sim, None):
+            raise Exception('SIMNETS.fit() must be called before plotting.')
 
     def _validate_spike_trains(self, st_data):
         num_units = len(st_data)
