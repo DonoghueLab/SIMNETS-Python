@@ -9,7 +9,8 @@ from sklearn.base import BaseEstimator
 from sklearn.utils import check_random_state, check_array
 from sklearn.utils.validation import check_is_fitted
 from sklearn.metrics import pairwise_distances
-
+from scipy.spatial.distance import pdist
+from scipy.spatial.distance import squareform
 from .distances import vpTrialSimilarityMatrix, simnets_mat
 
 
@@ -22,7 +23,22 @@ class SIMNETS(BaseEstimator):
         Function used to calculate spike train distances.
     unit_dist : str (optional, default 'correlation')
         Function used to calculate distance between spike train
-        similarity matrices.
+        similarity matrices. Available metrics:
+            * braycurtis
+            * canberra
+            * chebyshev
+            * cityblock
+            * correlation
+            * cosine
+            * euclidean
+            * jensenshannon
+            * mahalanobis
+            * minkowski
+            * seuclidean
+            * sqeuclidean
+            **wminkowski
+
+
     projection : str(optional, default 'tsne')
 
     Methods
@@ -37,10 +53,7 @@ class SIMNETS(BaseEstimator):
     """
 
     def __init__(self, st_dist='victor-purpura', unit_dist='correlation',
-                 projection='tsne'):
-        # self.st_dist_dict = dict('victor-purpura' = vpSpikeTimeDist)
-        # self.unit_dist_dict = dict('correlation' = np.corrcoef)
-        # self.projection_dict = dict('tsne' = TSNE, 'umap' = umap)
+                 projection='tsne', st_kwargs=None, unit_kwargs=None):
         self.st_dist = st_dist
         self.unit_dist = unit_dist
         self.projection = projection
@@ -74,8 +87,8 @@ class SIMNETS(BaseEstimator):
                     vpTrialSimilarityMatrix(
                         st_data[unit_idx], q=q).reshape(-1, 1).squeeze())
 
-        if self.unit_dist == 'correlation':
-            self.unit_sim = simnets_mat(self.trial_sim)
+        self.unit_sim = squareform(
+            pdist(np.array(self.trial_sim), self.unit_dist))
 
         if self.projection == 'tsne':
             model = TSNE(n_components=2, perplexity=30, learning_rate=5)
@@ -86,7 +99,8 @@ class SIMNETS(BaseEstimator):
         if self.unit_sim is None:
             raise Exception('SIMNETS.fit() must be called before plotting.')
 
-        plt.scatter(self.points[:,0], self.points[:,1])
+        plt.scatter(self.points[:, 0], self.points[:, 1])
+        plt.xlabel('SIMNETS1'), plt.ylabel('SIMNETS2')
 
     def _validate_spike_trains(self, st_data):
         num_units = len(st_data)
@@ -107,8 +121,8 @@ class SIMNETS(BaseEstimator):
         if self.st_dist not in ['victor-purpura']:
             raise ValueError
 
-        if self.unit_dist not in ['correlation']:
-            raise ValueError
+        # if self.unit_dist not in ['correlation']:
+        #     raise ValueError
 
         if self.projection not in ['tsne']:
             raise ValueError
