@@ -1,7 +1,7 @@
 # Author: Nick Tolley <nicholas_tolley@brown.edu>
 
 import numpy as np
-import numba
+import matplotlib.pyplot as plt
 import umap
 from sklearn.manifold import TSNE
 
@@ -77,10 +77,16 @@ class SIMNETS(BaseEstimator):
         if self.unit_dist == 'correlation':
             self.unit_sim = simnets_mat(self.trial_sim)
 
+        if self.projection == 'tsne':
+            model = TSNE(n_components=2, perplexity=30, learning_rate=5)
+            self.points = model.fit_transform(self.trial_sim)
+
     def plot(self):
         """Plot low dimension projection of neuron-neuron similarity matrix."""
-        if isinstance(self.unit_sim, None):
+        if self.unit_sim is None:
             raise Exception('SIMNETS.fit() must be called before plotting.')
+
+        plt.scatter(self.points[:,0], self.points[:,1])
 
     def _validate_spike_trains(self, st_data):
         num_units = len(st_data)
@@ -102,4 +108,7 @@ class SIMNETS(BaseEstimator):
             raise ValueError
 
         if self.unit_dist not in ['correlation']:
+            raise ValueError
+
+        if self.projection not in ['tsne']:
             raise ValueError
