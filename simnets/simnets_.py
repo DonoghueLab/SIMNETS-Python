@@ -73,7 +73,7 @@ class SIMNETS(BaseEstimator):
                 self.trial_sim.append(vpTrialSimilarityMatrix(
                                         st_data[unit_idx], q=q))
 
-        if self.st_dist == 'correlation':
+        if self.unit_dist == 'correlation':
             self.unit_sim = simnets_mat(self.trial_sim)
 
     def plot(self):
