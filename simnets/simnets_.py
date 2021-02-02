@@ -6,12 +6,9 @@ import umap
 from sklearn.manifold import TSNE
 
 from sklearn.base import BaseEstimator
-from sklearn.utils import check_random_state, check_array
-from sklearn.utils.validation import check_is_fitted
-from sklearn.metrics import pairwise_distances
 from scipy.spatial.distance import pdist
 from scipy.spatial.distance import squareform
-from .distances import vpTrialSimilarityMatrix, simnets_mat
+from .distances import TrialSimilarityMatrix, get_st_dist
 
 
 class SIMNETS(BaseEstimator):
@@ -21,9 +18,13 @@ class SIMNETS(BaseEstimator):
     ----------
     st_dist : str (optional, default 'victor-purpura')
         Function used to calculate spike train distances.
+        Available methods:
+            * victor-purpura (kwargs = {q: int})
+            * isi (kwargs = ...)
     unit_dist : str (optional, default 'correlation')
         Function used to calculate distance between spike train
-        similarity matrices. Available metrics:
+        similarity matrices. Utilizes methods from
+        sklearn.spatial.distance. Available metrics:
             * braycurtis
             * canberra
             * chebyshev
@@ -36,10 +37,20 @@ class SIMNETS(BaseEstimator):
             * minkowski
             * seuclidean
             * sqeuclidean
-            **wminkowski
-
-
-    projection : str(optional, default 'tsne')
+            * wminkowski
+    projection : str(optional, default 'tsne'):
+        Function used to project unit similarity matrix into a
+        low dimensional embedding. Utilizes methods from
+        sklearn.manifold. Available methods:
+            * Isomap
+            * LocallyLinearEmbedding
+            * MDS
+            * SpectralEmbedding
+            * TSNE
+            * locally_linear_embedding
+            * smacof
+            * spectral_embedding
+            * trustworthiness
 
     Methods
     -------
@@ -66,7 +77,7 @@ class SIMNETS(BaseEstimator):
 
         self._validate_params()
 
-    def fit(self, st_data, q=0.5):
+    def fit(self, st_data, st_args=None):
         """Calculate neuron-neuron distance
         Parameters
         ----------
@@ -81,11 +92,11 @@ class SIMNETS(BaseEstimator):
         self._validate_params()
 
         self.trial_sim = list()
+        st_dist_func = get_st_dist(self.st_dist)
         for unit_idx in range(self.num_units):
-            if self.st_dist == 'victor-purpura':
-                self.trial_sim.append(
-                    vpTrialSimilarityMatrix(
-                        st_data[unit_idx], q=q).reshape(-1, 1).squeeze())
+            self.trial_sim.append(TrialSimilarityMatrix(st_data[unit_idx],
+                                  st_dist_func,
+                                  st_args).reshape(-1, 1).squeeze())
 
         self.unit_sim = squareform(
             pdist(np.array(self.trial_sim), self.unit_dist))
