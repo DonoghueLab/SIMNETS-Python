@@ -3,12 +3,13 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import umap
+import numba
 from sklearn.manifold import TSNE
 
 from sklearn.base import BaseEstimator
 from scipy.spatial.distance import pdist
 from scipy.spatial.distance import squareform
-from .distances import TrialSimilarityMatrix, get_st_dist
+from .distances import named_distances
 
 
 class SIMNETS(BaseEstimator):
@@ -78,25 +79,22 @@ class SIMNETS(BaseEstimator):
         self._validate_params()
 
     def fit(self, st_data, st_args=None):
-        """Calculate neuron-neuron distance
+        """Calculate neuron-neuron similarity and low dimensional embedding.
         Parameters
         ----------
         st_data : list (n_units) of list (n_trials)
             Spike train data. The outer list corresponds to each neuron.
             The inner list contains the neuron's spike trains for each trial.
-
-        q : float | int
-
         """
         self._validate_spike_trains(st_data)
         self._validate_params()
 
+        trial_func = self._make_trial_func(named_distances[self.st_dist])
+
         self.trial_sim = list()
-        st_dist_func = get_st_dist(self.st_dist)
         for unit_idx in range(self.num_units):
-            self.trial_sim.append(TrialSimilarityMatrix(st_data[unit_idx],
-                                  st_dist_func,
-                                  st_args).reshape(-1, 1).squeeze())
+            d = trial_func(st_data[unit_idx], st_args).reshape(-1, 1).squeeze()
+            self.trial_sim.append(d)
 
         self.unit_sim = squareform(
             pdist(np.array(self.trial_sim), self.unit_dist))
@@ -129,11 +127,22 @@ class SIMNETS(BaseEstimator):
             if not isinstance(param, str):
                 raise ValueError
 
-        if self.st_dist not in ['victor-purpura']:
-            raise ValueError
+    def _make_trial_func(self, st_dist_func):
+        @numba.njit()
+        def TrialSimilarityMatrix(unit_data, st_args=None):
+            num_trials = len(unit_data)
+            trial_similarity_matrix = np.zeros((num_trials, num_trials))
 
-        # if self.unit_dist not in ['correlation']:
-        #     raise ValueError
+            for t1 in range(num_trials):
+                for t2 in range(num_trials):
+                    s1 = unit_data[t1]
+                    s2 = unit_data[t2]
+                    if st_args is None:
+                        d = st_dist_func(s1, s2)
+                    else:
+                        d = st_dist_func(s1, s2, *st_args)
 
-        if self.projection not in ['tsne']:
-            raise ValueError
+                    trial_similarity_matrix[t1, t2] = d
+
+            return trial_similarity_matrix
+        return TrialSimilarityMatrix
