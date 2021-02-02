@@ -1,13 +1,19 @@
-#Author: Nick Tolley <nicholas_tolley@brown.edu>
+# Author: Nick Tolley <nicholas_tolley@brown.edu>
 
 import numba
 import numpy as np
-import scipy.stats
-from sklearn.metrics import pairwise_distances
+
+
+def get_st_dist(st_dist):
+    st_dist_dict = {
+        'victor-purpura': vpSpikeTimeDist,
+        'isi': interSpikeIntervalDist
+    }
+    return st_dist_dict[st_dist]
 
 
 @numba.njit()
-def vpSpikeTimeDist(s1, s2, q):
+def vpSpikeTimeDist(s1, s2, q=0.5):
     s1_size, s2_size = len(s1), len(s2)
     dmat = np.zeros((s1_size + 1, s2_size + 1))
     dmat[:, 0] = np.arange(0, s1_size + 1)
@@ -21,6 +27,11 @@ def vpSpikeTimeDist(s1, s2, q):
 
     d = dmat[s1_size, s2_size]
     return d
+
+
+@numba.njit()
+def interSpikeIntervalDist(s1, s2):
+    return
 
 
 @numba.njit()
@@ -40,7 +51,7 @@ def vpTrialSimilarityMatrix(unit_data, q=0.5):
 
 
 @numba.njit()
-def TrialSimilarityMatrix(unit_data, st_dist, st_kwargs):
+def TrialSimilarityMatrix(unit_data, st_dist_func, st_args):
     num_trials = len(unit_data)
     trial_similarity_matrix = np.zeros((num_trials, num_trials))
 
@@ -48,7 +59,7 @@ def TrialSimilarityMatrix(unit_data, st_dist, st_kwargs):
         for t2 in range(num_trials):
             s1 = unit_data[t1]
             s2 = unit_data[t2]
-            d = st_dist(s1, s2, **st_kwargs)
+            d = st_dist_func(s1, s2, *st_args)
 
             trial_similarity_matrix[t1, t2] = d
 
