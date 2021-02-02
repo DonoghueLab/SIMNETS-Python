@@ -2,6 +2,16 @@
 
 import numba
 import numpy as np
+from sklearn.manifold import (
+    Isomap,
+    LocallyLinearEmbedding,
+    MDS,
+    SpectralEmbedding,
+    TSNE,
+    locally_linear_embedding,
+    smacof,
+    spectral_embedding,
+    trustworthiness)
 
 
 @numba.njit()
@@ -22,56 +32,23 @@ def vpSpikeTimeDist(s1, s2, q=0.5):
 
 
 @numba.njit()
-def interSpikeIntervalDist(s1, s2):
+def isiDist(s1, s2):
     return
 
 
-# # @numba.njit()
-# def make_trial_func(st_dist_func)
-#     def TrialSimilarityMatrix(unit_data, st_dist_func, st_args):
-#         num_trials = len(unit_data)
-#         trial_similarity_matrix = np.zeros((num_trials, num_trials))
-
-#         for t1 in range(num_trials):
-#             for t2 in range(num_trials):
-#                 s1 = unit_data[t1]
-#                 s2 = unit_data[t2]
-#                 d = st_dist_func(s1, s2, *st_args)
-
-#                 trial_similarity_matrix[t1, t2] = d
-
-#         return trial_similarity_matrix
-
-
-@numba.njit()
-def simnets_dist(u1, u2):
-    return np.corrcoef(u1, u2)[0, 1]
-
-
-@numba.njit()
-def simnets_mat(trial_sim):
-    num_gids = len(trial_sim)
-    unit_sim = np.zeros((num_gids, num_gids))
-    for idx2 in range(num_gids):
-        for idx1 in range(num_gids):
-            unit_sim[idx1, idx2] = simnets_dist(trial_sim[idx1],
-                                                trial_sim[idx2])
-    return unit_sim
-
-
-named_distances = {
+st_distances = {
     'victor-purpura': vpSpikeTimeDist,
-    'isi': interSpikeIntervalDist
+    'isi': isiDist
 }
 
-
-# @numba.njit()
-# def get_st_dist(st_dist):
-
-#     func = st_dist_dict[st_dist]
-
-#     @numba.njit()
-#     def st_dist_func(s1, s2, st_args):
-#         return func(s1, s2, *st_args)
-
-#     return st_dist_func
+named_projections = {
+    'Isomap': Isomap,
+    'LocallyLinearEmbedding': LocallyLinearEmbedding,
+    'MDS': MDS,
+    'SpectralEmbedding': SpectralEmbedding,
+    'TSNE': TSNE,
+    'locally_linear_embedding': locally_linear_embedding,
+    'smacof': smacof,
+    'spectral_embedding': spectral_embedding,
+    'trustworthiness': trustworthiness
+}
