@@ -4,14 +4,6 @@ import numba
 import numpy as np
 
 
-def get_st_dist(st_dist):
-    st_dist_dict = {
-        'victor-purpura': vpSpikeTimeDist,
-        'isi': interSpikeIntervalDist
-    }
-    return st_dist_dict[st_dist]
-
-
 @numba.njit()
 def vpSpikeTimeDist(s1, s2, q=0.5):
     s1_size, s2_size = len(s1), len(s2)
@@ -34,36 +26,21 @@ def interSpikeIntervalDist(s1, s2):
     return
 
 
-@numba.njit()
-def vpTrialSimilarityMatrix(unit_data, q=0.5):
-    num_trials = len(unit_data)
-    trial_similarity_matrix = np.zeros((num_trials, num_trials))
+# # @numba.njit()
+# def make_trial_func(st_dist_func)
+#     def TrialSimilarityMatrix(unit_data, st_dist_func, st_args):
+#         num_trials = len(unit_data)
+#         trial_similarity_matrix = np.zeros((num_trials, num_trials))
 
-    for t1 in range(num_trials):
-        for t2 in range(num_trials):
-            s1 = unit_data[t1]
-            s2 = unit_data[t2]
-            d, _ = vpSpikeTimeDist(s1, s2, q)
+#         for t1 in range(num_trials):
+#             for t2 in range(num_trials):
+#                 s1 = unit_data[t1]
+#                 s2 = unit_data[t2]
+#                 d = st_dist_func(s1, s2, *st_args)
 
-            trial_similarity_matrix[t1, t2] = d
+#                 trial_similarity_matrix[t1, t2] = d
 
-    return trial_similarity_matrix
-
-
-@numba.njit()
-def TrialSimilarityMatrix(unit_data, st_dist_func, st_args):
-    num_trials = len(unit_data)
-    trial_similarity_matrix = np.zeros((num_trials, num_trials))
-
-    for t1 in range(num_trials):
-        for t2 in range(num_trials):
-            s1 = unit_data[t1]
-            s2 = unit_data[t2]
-            d = st_dist_func(s1, s2, *st_args)
-
-            trial_similarity_matrix[t1, t2] = d
-
-    return trial_similarity_matrix
+#         return trial_similarity_matrix
 
 
 @numba.njit()
@@ -80,3 +57,21 @@ def simnets_mat(trial_sim):
             unit_sim[idx1, idx2] = simnets_dist(trial_sim[idx1],
                                                 trial_sim[idx2])
     return unit_sim
+
+
+named_distances = {
+    'victor-purpura': vpSpikeTimeDist,
+    'isi': interSpikeIntervalDist
+}
+
+
+# @numba.njit()
+# def get_st_dist(st_dist):
+
+#     func = st_dist_dict[st_dist]
+
+#     @numba.njit()
+#     def st_dist_func(s1, s2, st_args):
+#         return func(s1, s2, *st_args)
+
+#     return st_dist_func
