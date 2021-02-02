@@ -4,12 +4,11 @@ import numpy as np
 import matplotlib.pyplot as plt
 import umap
 import numba
-from sklearn.manifold import TSNE
 
 from sklearn.base import BaseEstimator
 from scipy.spatial.distance import pdist
 from scipy.spatial.distance import squareform
-from .distances import named_distances
+from .distances import st_distances, named_projections
 
 
 class SIMNETS(BaseEstimator):
@@ -39,7 +38,7 @@ class SIMNETS(BaseEstimator):
             * seuclidean
             * sqeuclidean
             * wminkowski
-    projection : str(optional, default 'tsne'):
+    projection : str (optional, default 'tsne')
         Function used to project unit similarity matrix into a
         low dimensional embedding. Utilizes methods from
         sklearn.manifold. Available methods:
@@ -65,7 +64,7 @@ class SIMNETS(BaseEstimator):
     """
 
     def __init__(self, st_dist='victor-purpura', unit_dist='correlation',
-                 projection='tsne', st_kwargs=None, unit_kwargs=None):
+                 projection='TSNE'):
         self.st_dist = st_dist
         self.unit_dist = unit_dist
         self.projection = projection
@@ -78,7 +77,8 @@ class SIMNETS(BaseEstimator):
 
         self._validate_params()
 
-    def fit(self, st_data, st_args=None):
+    def fit(self, st_data, st_args=None,
+            pdist_args=None, projection_args=None):
         """Calculate neuron-neuron similarity and low dimensional embedding.
         Parameters
         ----------
@@ -89,19 +89,26 @@ class SIMNETS(BaseEstimator):
         self._validate_spike_trains(st_data)
         self._validate_params()
 
-        trial_func = self._make_trial_func(named_distances[self.st_dist])
+        trial_func = self._make_trial_func(st_distances[self.st_dist])
 
         self.trial_sim = list()
         for unit_idx in range(self.num_units):
             d = trial_func(st_data[unit_idx], st_args).reshape(-1, 1).squeeze()
             self.trial_sim.append(d)
 
-        self.unit_sim = squareform(
-            pdist(np.array(self.trial_sim), self.unit_dist))
+        if pdist_args is None:
+            self.unit_sim = squareform(
+                pdist(np.array(self.trial_sim), self.unit_dist))
+        else:
+            self.unit_sim = squareform(
+                pdist(np.array(self.trial_sim), self.unit_dist), *pdist_args)
 
-        if self.projection == 'tsne':
-            model = TSNE(n_components=2, perplexity=30, learning_rate=5)
-            self.points = model.fit_transform(self.trial_sim)
+        projection_func = named_projections[self.projection]
+        if projection_args is None:
+            model = projection_func()
+        else:
+            model = projection_func(**projection_args)
+        self.points = model.fit_transform(self.trial_sim)
 
     def plot(self):
         """Plot low dimension projection of neuron-neuron similarity matrix."""
