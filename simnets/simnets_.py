@@ -81,7 +81,8 @@ class SIMNETS(BaseEstimator):
         """Calculate neuron-neuron similarity and low dimensional embedding.
         Parameters
         ----------
-        st_data : list (n_units) of list (n_trials)
+        st_data : list (n_units) of list (n_trials) of list (n_spikes)
+                  of float.
             Spike train data. The outer list corresponds to each neuron.
             The inner list contains the neuron's spike trains for each trial.
         """
