@@ -2,6 +2,7 @@
 
 import numpy as np
 import matplotlib.pyplot as plt
+import umap
 import numba
 
 from sklearn.base import BaseEstimator
