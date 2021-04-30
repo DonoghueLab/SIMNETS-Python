@@ -3,6 +3,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import numba
+from numba.typed import List
 
 from sklearn.base import BaseEstimator
 from scipy.spatial.distance import pdist
@@ -93,7 +94,14 @@ class SIMNETS(BaseEstimator):
 
         self.trial_sim = list()
         for unit_idx in range(self.num_units):
-            d = trial_func(st_data[unit_idx], st_args).reshape(-1, 1).squeeze()
+            typed_st_data = List()
+            for trial_idx in range(self.num_trials):
+                typed_spike_data = List()
+                for spike_t in st_data[unit_idx][trial_idx]:
+                    typed_spike_data.append(spike_t)
+                typed_st_data.append(typed_spike_data)
+
+            d = trial_func(typed_st_data, st_args).reshape(-1, 1).squeeze()
             self.trial_sim.append(d)
 
         if pdist_args is None:
