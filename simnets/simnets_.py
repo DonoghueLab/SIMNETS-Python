@@ -99,6 +99,9 @@ class SIMNETS(BaseEstimator):
                 typed_spike_data = List()
                 for spike_t in st_data[unit_idx][trial_idx]:
                     typed_spike_data.append(spike_t)
+                # Insert -1 to indicate empty list
+                if not typed_spike_data:
+                    typed_spike_data.append(-1.0)
                 typed_st_data.append(typed_spike_data)
 
             d = trial_func(typed_st_data, st_args).reshape(-1, 1).squeeze()
@@ -129,6 +132,10 @@ class SIMNETS(BaseEstimator):
     def _validate_spike_trains(self, st_data):
         num_units = len(st_data)
         trial_counts = [len(st_data[idx]) for idx in range(num_units)]
+        for unit_data in st_data:
+            for trial_data in unit_data:
+                if not np.all(np.array(trial_data) > 0):
+                    raise AssertionError('All spike times must be positive')
 
         # Ensure same number of trials across neurons
         if not np.all(np.array(trial_counts) == trial_counts[0]):
