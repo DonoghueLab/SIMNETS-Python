@@ -1,18 +1,12 @@
 # Author: Nick Tolley <nicholas_tolley@brown.edu>
 
 import numba
-from numba.typed import List
 import numpy as np
 from sklearn.manifold import (
     Isomap,
-    LocallyLinearEmbedding,
     MDS,
-    SpectralEmbedding,
     TSNE,
-    locally_linear_embedding,
-    smacof,
-    spectral_embedding,
-    trustworthiness)
+)
 
 
 @numba.njit()
@@ -52,12 +46,6 @@ st_distances = {
 
 named_projections = {
     'Isomap': Isomap,
-    'LocallyLinearEmbedding': LocallyLinearEmbedding,
     'MDS': MDS,
-    'SpectralEmbedding': SpectralEmbedding,
     'TSNE': TSNE,
-    'locally_linear_embedding': locally_linear_embedding,
-    'smacof': smacof,
-    'spectral_embedding': spectral_embedding,
-    'trustworthiness': trustworthiness
 }

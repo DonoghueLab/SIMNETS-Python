@@ -43,14 +43,8 @@ class SIMNETS(BaseEstimator):
         low dimensional embedding. Utilizes methods from
         sklearn.manifold. Available methods:
             * Isomap
-            * LocallyLinearEmbedding
             * MDS
-            * SpectralEmbedding
             * TSNE
-            * locally_linear_embedding
-            * smacof
-            * spectral_embedding
-            * trustworthiness
 
     Methods
     -------
@@ -60,6 +54,12 @@ class SIMNETS(BaseEstimator):
 
     Attributes
     ----------
+    trial_sim : list : None
+        List of single neuron SSIMS maps flattened
+
+    d_ensemble : array like  : None
+        Single neuron SSIMS maps concatenated to form a matrix
+        of shape (num_trials, num_trials * num_units)
 
     """
 
@@ -71,14 +71,16 @@ class SIMNETS(BaseEstimator):
 
         self.num_units = None
         self.num_trials = None
-        self.trial_sim = None
+        self.trial_sim = list()
+        self.d_ensemble = list()
         self.unit_sim = None
-        self.points = None
+        self.simnets_points = None
+        self.ssims_points = None
 
         self._validate_params()
 
-    def fit(self, st_data, st_args=None,
-            pdist_args=None, projection_args=None):
+    def fit(self, st_data, st_args=None, pdist_args=None,
+            projection_args=None, ssims=False):
         """Calculate neuron-neuron similarity and low dimensional embedding.
         Parameters
         ----------
@@ -92,7 +94,6 @@ class SIMNETS(BaseEstimator):
 
         trial_func = self._make_trial_func(st_distances[self.st_dist])
 
-        self.trial_sim = list()
         for unit_idx in range(self.num_units):
             typed_st_data = List()
             for trial_idx in range(self.num_trials):
@@ -104,8 +105,10 @@ class SIMNETS(BaseEstimator):
                     typed_spike_data.append(-1.0)
                 typed_st_data.append(typed_spike_data)
 
-            d = trial_func(typed_st_data, st_args).reshape(-1, 1).squeeze()
-            self.trial_sim.append(d)
+            d = trial_func(typed_st_data, st_args)
+            self.trial_sim.append(d.reshape(-1, 1).squeeze())
+            self.d_ensemble.append(d)
+        self.d_ensemble = np.concatenate(self.d_ensemble, axis=1)
 
         if pdist_args is None:
             self.unit_sim = squareform(
@@ -116,18 +119,29 @@ class SIMNETS(BaseEstimator):
 
         projection_func = named_projections[self.projection]
         if projection_args is None:
-            model = projection_func()
-        else:
+            projection_args = {'metric': self.unit_dist}
             model = projection_func(**projection_args)
-        self.points = model.fit_transform(self.trial_sim)
+        else:
+            projection_args['metric'] = self.unit_dist
+            model = projection_func(**projection_args)
+        self.simnets_points = model.fit_transform(self.trial_sim)
+        self.ssims_points = model.fit_transform(self.d_ensemble)
 
     def plot(self):
         """Plot low dimension projection of neuron-neuron similarity matrix."""
         if self.unit_sim is None:
             raise Exception('SIMNETS.fit() must be called before plotting.')
 
-        plt.scatter(self.points[:, 0], self.points[:, 1])
+        plt.scatter(self.simnets_points[:, 0], self.simnets_points[:, 1])
         plt.xlabel('SIMNETS1'), plt.ylabel('SIMNETS2')
+
+    def plot_ssims(self):
+        """Plot low dimension projection of trial-trial similarity matrix."""
+        if self.unit_sim is None:
+            raise Exception('SIMNETS.fit() must be called before plotting.')
+
+        plt.scatter(self.ssims_points[:, 0], self.ssims_points[:, 1])
+        plt.xlabel('SSIMS1'), plt.ylabel('SSIMS2')
 
     def _validate_spike_trains(self, st_data):
         num_units = len(st_data)
