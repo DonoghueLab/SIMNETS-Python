@@ -64,7 +64,7 @@ class SIMNETS(BaseEstimator):
     """
 
     def __init__(self, st_dist='victor-purpura', unit_dist='correlation',
-                 projection='TSNE'):
+                 projection='TSNE', st_args=None, pdist_args=None, parallel=False):
         self.st_dist = st_dist
         self.unit_dist = unit_dist
         self.projection = projection
@@ -77,10 +77,15 @@ class SIMNETS(BaseEstimator):
         self.simnets_points = None
         self.ssims_points = None
 
+        self.st_args = st_args
+        self.pdist_args = pdist_args
+        self.parallel = parallel
+
+        self.st_distance_func = st_distances[self.st_dist]
+
         self._validate_params()
 
-    def fit(self, st_data, st_args=None, pdist_args=None,
-            projection_args=None, ssims=False):
+    def fit(self, st_data, n_procs=1):
         """Calculate neuron-neuron similarity and low dimensional embedding.
         Parameters
         ----------
@@ -91,31 +96,30 @@ class SIMNETS(BaseEstimator):
         """
         self._validate_spike_trains(st_data)
         self._validate_params()
+        self.d_ensemble = list()
+        
+        typed_st_data = self._get_typed_st_data(st_data)
+        trial_func = self._make_trial_func(self.st_distance_func)
 
-        trial_func = self._make_trial_func(st_distances[self.st_dist])
-
-        for unit_idx in range(self.num_units):
-            typed_st_data = List()
-            for trial_idx in range(self.num_trials):
-                typed_spike_data = List()
-                for spike_t in st_data[unit_idx][trial_idx]:
-                    typed_spike_data.append(spike_t)
-                # Insert -1 to indicate empty list
-                if not typed_spike_data:
-                    typed_spike_data.append(-1.0)
-                typed_st_data.append(typed_spike_data)
-
-            d = trial_func(typed_st_data, st_args)
+        d_ensemble = [trial_func(typed_st_data[unit_idx]) for unit_idx in range(self.num_units)]
+      
+        for d in d_ensemble:
             self.trial_sim.append(d.reshape(-1, 1).squeeze())
             self.d_ensemble.append(d)
+        self.trial_sim = np.array(self.trial_sim)
         self.d_ensemble = np.concatenate(self.d_ensemble, axis=1)
 
-        if pdist_args is None:
+        if self.pdist_args is None:
             self.unit_sim = squareform(
                 pdist(np.array(self.trial_sim), self.unit_dist))
         else:
             self.unit_sim = squareform(
-                pdist(np.array(self.trial_sim), self.unit_dist), *pdist_args)
+                pdist(np.array(self.trial_sim), self.unit_dist), *self.pdist_args)
+
+    def project(self, projection_args=None, ssims=False):
+        if self.trial_sim is None:
+            raise ValueError('SIMNETS.fit() must be run before'
+                             'projecting with SIMNETS.project')
 
         projection_func = named_projections[self.projection]
         if projection_args is None:
@@ -124,8 +128,14 @@ class SIMNETS(BaseEstimator):
         else:
             projection_args['metric'] = self.unit_dist
             model = projection_func(**projection_args)
-        self.simnets_points = model.fit_transform(self.trial_sim)
-        self.ssims_points = model.fit_transform(self.d_ensemble)
+
+        if ssims:
+            self.ssims_points = model.fit_transform(self.d_ensemble)
+            return self.ssims_points
+
+        else: 
+            self.simnets_points = model.fit_transform(self.trial_sim)
+            return self.simnets_points
 
     def plot(self):
         """Plot low dimension projection of neuron-neuron similarity matrix."""
@@ -164,12 +174,12 @@ class SIMNETS(BaseEstimator):
                 raise ValueError
 
     def _make_trial_func(self, st_dist_func):
-        @numba.njit()
+        @numba.njit(parallel=self.parallel)
         def TrialSimilarityMatrix(unit_data, st_args=None):
             num_trials = len(unit_data)
             trial_similarity_matrix = np.zeros((num_trials, num_trials))
 
-            for t1 in range(num_trials):
+            for t1 in numba.prange(num_trials):
                 for t2 in range(num_trials):
                     s1 = unit_data[t1]
                     s2 = unit_data[t2]
@@ -182,3 +192,17 @@ class SIMNETS(BaseEstimator):
 
             return trial_similarity_matrix
         return TrialSimilarityMatrix
+    
+    def _get_typed_st_data(self, st_data):
+        typed_st_data = List()
+        for unit_idx in range(self.num_units):
+            typed_unit_data = List()
+            for trial_idx in range(self.num_trials):
+                if len(st_data[unit_idx][trial_idx]) != 0:
+                    typed_unit_data.append(List(st_data[unit_idx][trial_idx]))
+                else:
+                    # Insert -1 to indicate empty list
+                    typed_unit_data.append(List([-1.0]))
+            typed_st_data.append(typed_unit_data)
+
+        return typed_st_data
