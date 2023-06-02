@@ -25,5 +25,14 @@ setuptools.setup(
         'Operating System :: Unix',
         'Operating System :: MacOS',
     ],
+    install_requires=[
+        'numpy',
+        'numba',
+        'scikit-learn',
+        'scipy',
+        'elephant',
+        'matplotlib',
+        'quantities'
+    ],
     python_requires='>=3.6',
 )
