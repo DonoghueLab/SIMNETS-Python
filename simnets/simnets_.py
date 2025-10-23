@@ -38,7 +38,7 @@ class SIMNETS(BaseEstimator):
             * seuclidean
             * sqeuclidean
             * wminkowski
-    projection : str (optional, default 'tsne')
+    projection : str (optional, default 'TSNE')
         Function used to project unit similarity matrix into a
         low dimensional embedding. Utilizes methods from
         sklearn.manifold. Available methods:
@@ -64,7 +64,7 @@ class SIMNETS(BaseEstimator):
     """
 
     def __init__(self, st_dist='victor-purpura', unit_dist='correlation',
-                 projection='TSNE', st_args=None, pdist_args=None, parallel=False):
+                 projection='TSNE', q=30, pdist_args=None, parallel=False):
         self.st_dist = st_dist
         self.unit_dist = unit_dist
         self.projection = projection
@@ -77,13 +77,13 @@ class SIMNETS(BaseEstimator):
         self.simnets_points = None
         self.ssims_points = None
 
-        self.st_args = st_args
+        self.q = q
         self.pdist_args = pdist_args
         self.parallel = parallel
 
         self.st_distance_func = st_distances[self.st_dist]
 
-        self.trial_func = self._make_trial_func(self.st_distance_func)
+        self.trial_func = self._make_trial_func(self.st_distance_func, self.q)
 
         fake_st_data = self._get_typed_st_data([[[1.0, 2.0], [2.0, 3.0]]])
 
@@ -105,11 +105,11 @@ class SIMNETS(BaseEstimator):
         self._validate_params()
         self.d_ensemble = list()
         self.trial_sim = list()
-        
+
         typed_st_data = self._get_typed_st_data(st_data)
 
         d_ensemble = self.trial_func(typed_st_data)
-      
+
         for d in d_ensemble:
             self.trial_sim.append(d.reshape(-1, 1).squeeze())
             self.d_ensemble.append(d)
@@ -160,11 +160,11 @@ class SIMNETS(BaseEstimator):
             plot_points = self.ssims_points            
         else:
             raise ValueError('projection_type must be simnets, ssims')
-        
+
         if plot_points is None:
             raise ValueError('SIMNETS.project() must be run with'
                              f'projection_type {projection_type}')
-        
+
         plt.scatter(plot_points[:, 0], plot_points[:, 1])
         plt.xlabel(f'{projection_type}1'), plt.ylabel(f'{projection_type}2')
 
@@ -188,9 +188,9 @@ class SIMNETS(BaseEstimator):
             if not isinstance(param, str):
                 raise ValueError
 
-    def _make_trial_func(self, st_dist_func):
+    def _make_trial_func(self, st_dist_func, q):
         @numba.njit(parallel=self.parallel)
-        def TrialSimilarityMatrix(st_data, q=10):
+        def TrialSimilarityMatrix(st_data, q=q):
             num_units = len(st_data)
             num_trials = len(st_data[0])
 
@@ -206,7 +206,7 @@ class SIMNETS(BaseEstimator):
 
             return trial_similarity_matrix
         return TrialSimilarityMatrix
-    
+
     def _get_typed_st_data(self, st_data):
         typed_st_data = List()
         for unit_idx in range(len(st_data)):

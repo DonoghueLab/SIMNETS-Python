@@ -10,7 +10,7 @@ from sklearn.manifold import (
 
 
 @numba.njit()
-def vpSpikeTimeDist(s1, s2, s1_size, s2_size, q):    
+def vpSpikeTimeDist(s1, s2, s1_size, s2_size, q):
     scr = np.zeros((s1_size+1, s2_size+1))
     scr[:, 0] = np.arange(0, s1_size+1)
     scr[0, :] = np.arange(0, s2_size+1)
@@ -24,14 +24,8 @@ def vpSpikeTimeDist(s1, s2, s1_size, s2_size, q):
     return scr[s1_size, s2_size]
 
 
-@numba.njit()
-def isiDist(s1, s2):
-    return
-
-
 st_distances = {
     'victor-purpura': vpSpikeTimeDist,
-    'isi': isiDist
 }
 
 named_projections = {
