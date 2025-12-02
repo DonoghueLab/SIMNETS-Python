@@ -195,7 +195,7 @@ class SIMNETS(BaseEstimator):
             num_trials = len(st_data[0])
 
             trial_similarity_matrix = np.zeros((num_units, num_trials, num_trials))
-            for unit_idx in range(num_units):
+            for unit_idx in numba.prange(num_units):
                 length_list = [len(st_data[unit_idx][t_idx]) for t_idx in range(num_trials)]
                 for t1 in range(num_trials):
                     for t2 in range(t1 + 1, num_trials):
